@@ -1,0 +1,69 @@
+# Local test setup: builds both images from this repo.
+# For a real deployment use the published images (see README).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=power
+      - POSTGRES_USER=power
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d power -U power"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  ingester:
+    build: ./ingester
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PGHOST=db
+      - PGUSER=power
+      - PGDATABASE=power
+      - PGPASSWORD=${POSTGRES_PASSWORD}
+    networks:
+      - db
+      - default
+    depends_on:
+      db:
+        condition: service_healthy
+
+  grafana:
+    build: ./grafana
+    restart: unless-stopped
+    environment:
+      - PGHOST=db
+      - PGUSER=power
+      - PGDATABASE=power
+      - PGPASSWORD=${POSTGRES_PASSWORD}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+    # No volume: datasource and dashboard are provisioned, so Grafana keeps no state.
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - db
+      - default
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  db:
+
+networks:
+  db:
+    internal: true

@@ -1,0 +1,131 @@
+{
+  "uid": "linznetz-power",
+  "title": "Linz Netz Power",
+  "tags": ["power"],
+  "timezone": "Europe/Vienna",
+  "editable": true,
+  "refresh": "",
+  "schemaVersion": 39,
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Last day",
+      "description": "Total consumption of the latest day received.",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": { "defaults": { "unit": "kwatth", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "targets": [{ "refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT kwh FROM daily ORDER BY day DESC LIMIT 1" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "30-day average",
+      "description": "Average daily consumption over the last 30 days of data.",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": { "defaults": { "unit": "kwatth", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "targets": [{ "refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT avg(kwh) FROM daily WHERE day > (SELECT max(day) FROM daily) - 30" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Night base load",
+      "description": "Lowest 15-minute average between 01:00 and 05:00 of the latest day.",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": { "defaults": { "unit": "watt", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "targets": [{ "refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT base_w FROM daily ORDER BY day DESC LIMIT 1" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Latest data",
+      "description": "Reports arrive about two days late.",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "/.*/" }, "colorMode": "value", "graphMode": "none", "textMode": "value" },
+      "targets": [{ "refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT to_char(max(day), 'DD.MM.YYYY') AS latest FROM daily" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Power (15-minute average)",
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 9 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "stepAfter", "fillOpacity": 15, "lineWidth": 1, "spanNulls": false }, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": [{ "matcher": { "id": "byName", "options": "Spike limit" }, "properties": [
+          { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+          { "id": "custom.fillOpacity", "value": 0 },
+          { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }
+        ] }]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [{ "refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT ts AS time,\n       kwh * 4000 AS \"Power\",\n       (SELECT value * 1000 FROM limits WHERE name = 'spike_kw') AS \"Spike limit\"\nFROM readings\nWHERE $__timeFilter(ts)\nORDER BY 1" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Daily consumption",
+      "timeFrom": "90d",
+      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 9 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": {
+        "defaults": { "unit": "kwatth", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 1, "barAlignment": 0 }, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": [{ "matcher": { "id": "byName", "options": "Limit" }, "properties": [
+          { "id": "custom.drawStyle", "value": "line" },
+          { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+          { "id": "custom.fillOpacity", "value": 0 },
+          { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }
+        ] }]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [{ "refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT day::timestamp AT TIME ZONE 'Europe/Vienna' AS time,\n       kwh AS \"Consumption\",\n       (SELECT value FROM limits WHERE name = 'daily_kwh') AS \"Limit\"\nFROM daily\nWHERE day::timestamp AT TIME ZONE 'Europe/Vienna' BETWEEN $__timeFrom() AND $__timeTo()\nORDER BY 1" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Night base load",
+      "description": "Lowest 15-minute average between 01:00 and 05:00 per day.",
+      "timeFrom": "90d",
+      "gridPos": { "x": 12, "y": 13, "w": 12, "h": 9 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "min": 0, "custom": { "drawStyle": "line", "fillOpacity": 15, "lineWidth": 2, "showPoints": "never" }, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": [{ "matcher": { "id": "byName", "options": "Limit" }, "properties": [
+          { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+          { "id": "custom.lineWidth", "value": 1 },
+          { "id": "custom.fillOpacity", "value": 0 },
+          { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }
+        ] }]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [{ "refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT day::timestamp AT TIME ZONE 'Europe/Vienna' AS time,\n       base_w AS \"Base load\",\n       (SELECT value FROM limits WHERE name = 'baseload_w') AS \"Limit\"\nFROM daily\nWHERE day::timestamp AT TIME ZONE 'Europe/Vienna' BETWEEN $__timeFrom() AND $__timeTo()\nORDER BY 1" }]
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Monthly consumption",
+      "timeFrom": "2y",
+      "gridPos": { "x": 0, "y": 22, "w": 24, "h": 8 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "power" },
+      "fieldConfig": { "defaults": { "unit": "kwatth", "decimals": 0, "min": 0, "custom": { "fillOpacity": 80, "lineWidth": 0 }, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "xField": "Month", "showValue": "auto", "legend": { "showLegend": false }, "tooltip": { "mode": "single" } },
+      "targets": [{ "refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT to_char(day, 'YYYY-MM') AS \"Month\", sum(kwh) AS \"Consumption\"\nFROM daily\nWHERE day >= ($__timeFrom())::date\nGROUP BY 1\nORDER BY 1" }]
+    }
+  ]
+}
